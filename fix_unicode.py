@@ -1,4 +1,4 @@
-"""
+    """
 Script to replace Unicode emoji characters with ASCII text
 """
 

@@ -506,12 +506,21 @@ def run_automation(entry_name="KSS Roadways Login"):
         print("\n✅ All operations completed successfully!")
         print("Browser will stay open. Close it manually when done.")
         
+        # Wait for user input before closing
+        input("\nPress Enter to close the browser and exit...")
+        
     except Exception as e:
         print(f"❌ An error occurred: {e}")
         import traceback
         traceback.print_exc()
-        
-    # Browser stays open - close it manually when done
+    
+    finally:
+        # Close browser when user is done
+        try:
+            driver.quit()
+            print("Browser closed.")
+        except:
+            pass
 
 
 if __name__ == "__main__":
