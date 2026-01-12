@@ -1,0 +1,365 @@
+/* Chrome Extension Popup Styles */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    min-width: 380px;
+    max-width: 420px;
+    color: #e0e0e0;
+}
+
+.container {
+    padding: 16px;
+}
+
+/* Header */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #fff;
+}
+
+/* Status */
+.status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ff6b6b;
+}
+
+.status-dot.connected {
+    background: #51cf66;
+    box-shadow: 0 0 8px #51cf66;
+}
+
+.status-dot.disconnected {
+    background: #ff6b6b;
+}
+
+/* Sections */
+.section {
+    animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Login Section */
+.login-section {
+    text-align: center;
+    padding: 20px;
+}
+
+.login-section h2 {
+    margin-bottom: 8px;
+    color: #fff;
+}
+
+.login-section p {
+    color: #888;
+    margin-bottom: 20px;
+}
+
+.form-group {
+    margin-bottom: 12px;
+    text-align: left;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    color: #aaa;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+    font-size: 14px;
+}
+
+.form-group input:focus {
+    outline: none;
+    border-color: #4dabf7;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+/* Buttons */
+.btn {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #4dabf7, #228be6);
+    color: #fff;
+    width: 100%;
+}
+
+.btn-primary:hover {
+    background: linear-gradient(135deg, #339af0, #1c7ed6);
+    transform: translateY(-1px);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+
+.btn-danger {
+    background: #e03131;
+    color: #fff;
+}
+
+.btn-small {
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+/* User Info */
+.user-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    margin-bottom: 16px;
+}
+
+/* Tasks Container */
+.tasks-container {
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.tasks-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.tasks-header h2 {
+    font-size: 14px;
+    color: #aaa;
+}
+
+/* Task List */
+.tasks-list {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+/* Task Card */
+.task-card {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.task-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.task-type {
+    font-weight: 600;
+    color: #fff;
+    font-size: 14px;
+}
+
+.task-priority {
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    font-weight: 600;
+}
+
+.priority-high,
+.priority-critical {
+    background: rgba(255, 107, 107, 0.2);
+    color: #ff6b6b;
+}
+
+.priority-medium {
+    background: rgba(255, 193, 7, 0.2);
+    color: #ffc107;
+}
+
+.priority-low {
+    background: rgba(81, 207, 102, 0.2);
+    color: #51cf66;
+}
+
+.task-meta {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+    color: #888;
+    margin-bottom: 8px;
+}
+
+.task-status {
+    font-size: 12px;
+    color: #aaa;
+    margin-bottom: 10px;
+}
+
+/* Action Buttons */
+.task-actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.action-btn {
+    padding: 8px 4px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.action-btn.accept {
+    background: linear-gradient(135deg, #51cf66, #40c057);
+    color: #fff;
+}
+
+.action-btn.accept:hover {
+    background: linear-gradient(135deg, #40c057, #37b24d);
+}
+
+.action-btn.deny {
+    background: linear-gradient(135deg, #ff6b6b, #e03131);
+    color: #fff;
+}
+
+.action-btn.deny:hover {
+    background: linear-gradient(135deg, #e03131, #c92a2a);
+}
+
+.action-btn.later {
+    background: linear-gradient(135deg, #fab005, #f59f00);
+    color: #fff;
+}
+
+.action-btn.later:hover {
+    background: linear-gradient(135deg, #f59f00, #f08c00);
+}
+
+.action-btn.myself {
+    background: linear-gradient(135deg, #748ffc, #5c7cfa);
+    color: #fff;
+}
+
+.action-btn.myself:hover {
+    background: linear-gradient(135deg, #5c7cfa, #4c6ef5);
+}
+
+.action-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Empty State */
+.empty-state {
+    text-align: center;
+    padding: 30px;
+    color: #888;
+}
+
+.empty-icon {
+    font-size: 48px;
+    display: block;
+    margin-bottom: 10px;
+}
+
+/* Error */
+.error {
+    color: #ff6b6b;
+    font-size: 12px;
+    margin-top: 10px;
+    padding: 8px;
+    background: rgba(255, 107, 107, 0.1);
+    border-radius: 6px;
+}
+
+.error-message {
+    color: #ff6b6b;
+    text-align: center;
+    padding: 20px;
+}
+
+/* Loading */
+.loading {
+    text-align: center;
+    padding: 20px;
+    color: #888;
+}
+
+/* Scrollbar */
+.tasks-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.tasks-list::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 3px;
+}
+
+.tasks-list::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
+}

@@ -155,8 +155,8 @@ def setup_party_table():
                 'name_as_per_pan': 'VIJAY TRANSPORT SERVICES',
                 'tds_declaration': True,
                 'tds_valid_upto': '31/03/2026',
-                'pan_image_filename': 'pan_vijay_transport.png',
-                'tds_declaration_filename': 'tds_declaration_vijay.png',
+                'pan_image_filename': 'Pan_Card_Kailash.jpeg',
+                'tds_declaration_filename': 'kss_tds_decleration.jpeg',
                 # General Detail tab fields
                 'payment_base': 'MANIFEST',
                 'payment_terms': 15,
@@ -168,7 +168,7 @@ def setup_party_table():
                 'ifsc_code': 'ICIC0005678',
                 'bank_mobile': '9988776655',
                 'bank_email': 'vijay.accounts@outlook.com',
-                'cheque_image_filename': ''
+                'cheque_image_filename': 'Bank_Details.jpeg'
             },
             {
                 'party_type': 'TRANSPORTER',
@@ -194,8 +194,8 @@ def setup_party_table():
                 'name_as_per_pan': 'KRISHNA CARRIERS PVT LTD',
                 'tds_declaration': True,
                 'tds_valid_upto': '31/03/2026',
-                'pan_image_filename': 'pan_krishna_carriers.png',
-                'tds_declaration_filename': 'tds_declaration_krishna.png',
+                'pan_image_filename': 'Pan_Card_Kailash.jpeg',
+                'tds_declaration_filename': 'kss_tds_decleration.jpeg',
                 # General Detail tab fields
                 'payment_base': 'BOTH',
                 'payment_terms': 30,
@@ -207,7 +207,7 @@ def setup_party_table():
                 'ifsc_code': 'SBIN0009012',
                 'bank_mobile': '9123456789',
                 'bank_email': 'krishna.finance@yahoo.com',
-                'cheque_image_filename': ''
+                'cheque_image_filename': 'Bank_Details.jpeg'
             }
         ]
         

@@ -27,7 +27,7 @@ USE_GST_API = False  # Set to True to enable Appyflow API verification (uses cre
 # Get these from: console.sandbox.co.in → Settings → API Keys
 SANDBOX_API_KEY = "key_live_b3b46a049a6c40789fc0b4bc91f29fed"
 SANDBOX_API_SECRET = "secret_live_de06df6e263e4772ac65c37cbca16947"
-USE_PAN_API = True  # Enabled - will use Sandbox LIVE API for real PAN verification
+USE_PAN_API = False  # Enabled - will use Sandbox LIVE API for real PAN verification
 
 # IFSC Verification API Configuration (Razorpay - FREE, no auth needed)
 USE_IFSC_API = True  # Set to True to enable Razorpay IFSC verification (FREE)
@@ -487,11 +487,14 @@ def run_parties_automation(entry_name="KSS Roadways Login"):
     print(f"   URL: {data['url']}")
     print(f"   Username: {data['username']}")
     
-    # Chrome options
+    # Chrome options - MINIMIZED for background operation (can restore to watch)
     chrome_options = Options()
-    chrome_options.add_argument("--start-maximized")
-    chrome_options.add_argument("--disable-extensions")
-    chrome_options.add_argument("--disable-popup-blocking")
+    chrome_options.add_argument("--start-minimized")  # Starts minimized in taskbar
+    chrome_options.add_argument("--window-size=1920,1080")
+    chrome_options.add_argument("--disable-gpu")
+    chrome_options.add_argument("--disable-blink-features=AutomationControlled")
+    chrome_options.add_experimental_option("excludeSwitches", ["enable-automation"])
+    chrome_options.add_experimental_option('useAutomationExtension', False)
     
     # Initialize WebDriver
     print("\nInitializing Chrome WebDriver...")
@@ -499,6 +502,10 @@ def run_parties_automation(entry_name="KSS Roadways Login"):
         service=Service(ChromeDriverManager().install()),
         options=chrome_options
     )
+    
+    # Minimize window to taskbar (can be restored by user to watch)
+    driver.minimize_window()
+    print("[OK] Browser minimized to taskbar")
     
     try:
         # Navigate to the website
@@ -575,72 +582,95 @@ def run_parties_automation(entry_name="KSS Roadways Login"):
         # Wait for page transition
         time.sleep(3)
         
-        # Navigate using additional data from database
-        additional = data.get('additional_data', {})
-        
-        # Navigate to Masters
-        if 'masters_xpath' in additional:
-            print("Navigating to Masters...")
-            try:
-                masters_link = WebDriverWait(driver, 10).until(
-                    EC.element_to_be_clickable((By.XPATH, additional['masters_xpath']))
-                )
-                driver.execute_script("arguments[0].click();", masters_link)
-                print("Masters section opened!")
-                time.sleep(3)
-            except:
-                try:
-                    masters_link = driver.find_element(By.PARTIAL_LINK_TEXT, "Masters")
-                    driver.execute_script("arguments[0].click();", masters_link)
-                    print("Masters section opened (fallback)!")
-                    time.sleep(3)
-                except Exception as e:
-                    print(f"Could not find Masters: {e}")
-        
-        # ========== NAVIGATE TO PARTIES ==========
+        # ========== ROBUST NAVIGATION TO PARTIES FORM ==========
+        # Use text-based navigation instead of fragile XPaths
         print("\n" + "="*60)
         print("NAVIGATING TO PARTIES FORM")
         print("="*60)
         
-        # Click on Parties in side menu
-        parties_xpath = '//*[@id="side-menu"]/li[2]/a'
-        print("Opening Parties menu...")
-        try:
-            parties_menu = WebDriverWait(driver, 10).until(
-                EC.element_to_be_clickable((By.XPATH, parties_xpath))
-            )
-            driver.execute_script("arguments[0].click();", parties_menu)
-            print("[OK] Parties menu opened!")
-            time.sleep(2)
-        except Exception as e:
-            print(f"[ERROR] Could not click Parties menu: {e}")
-            try:
-                parties_menu = driver.find_element(By.PARTIAL_LINK_TEXT, "Parties")
-                driver.execute_script("arguments[0].click();", parties_menu)
-                print("[OK] Parties menu opened (fallback)!")
-                time.sleep(2)
-            except:
-                print("[ERROR] Fallback also failed for Parties menu")
+        def click_menu_item(menu_text, retries=3):
+            """Click a menu or submenu item by its text content."""
+            for attempt in range(retries):
+                try:
+                    # Try multiple methods to find the menu item
+                    selectors = [
+                        f"//a[contains(text(), '{menu_text}')]",
+                        f"//span[contains(text(), '{menu_text}')]/parent::a",
+                        f"//li[contains(., '{menu_text}')]/a",
+                        f"//*[contains(@class, 'metismenu') or contains(@id, 'side-menu')]//a[contains(., '{menu_text}')]",
+                        f"//a[normalize-space()='{menu_text}']"
+                    ]
+                    
+                    for selector in selectors:
+                        try:
+                            elements = driver.find_elements(By.XPATH, selector)
+                            for element in elements:
+                                if element.is_displayed():
+                                    driver.execute_script("arguments[0].scrollIntoView(true);", element)
+                                    time.sleep(0.5)
+                                    driver.execute_script("arguments[0].click();", element)
+                                    print(f"  ✅ Clicked: {menu_text}")
+                                    time.sleep(2)
+                                    return True
+                        except:
+                            continue
+                    
+                    # Try by partial link text as last resort
+                    try:
+                        element = driver.find_element(By.PARTIAL_LINK_TEXT, menu_text)
+                        if element.is_displayed():
+                            driver.execute_script("arguments[0].click();", element)
+                            print(f"  ✅ Clicked (link text): {menu_text}")
+                            time.sleep(2)
+                            return True
+                    except:
+                        pass
+                    
+                except Exception as e:
+                    print(f"  Attempt {attempt+1} failed for {menu_text}: {e}")
+                    time.sleep(1)
+            
+            print(f"  ❌ Could not find: {menu_text}")
+            return False
         
-        # Click on Party sub-menu
-        party_xpath = '//*[@id="side-menu"]/li[2]/ul/li/a'
-        print("Opening Party form...")
-        try:
-            party_link = WebDriverWait(driver, 10).until(
-                EC.element_to_be_clickable((By.XPATH, party_xpath))
-            )
-            driver.execute_script("arguments[0].click();", party_link)
-            print("[OK] Party form opened!")
-            time.sleep(3)
-        except Exception as e:
-            print(f"[ERROR] Could not click Party link: {e}")
+        # Step 1: Click on "Masters" menu (if needed to expand menu)
+        print("Step 1: Opening Masters menu...")
+        click_menu_item("Masters")
+        time.sleep(2)
+        
+        # Step 2: Click on "Parties" menu
+        print("Step 2: Opening Parties menu...")
+        if not click_menu_item("Parties"):
+            # Try clicking directly on "Party" if "Parties" not found
+            print("  Trying 'Party' instead...")
+            click_menu_item("Party")
+        time.sleep(2)
+        
+        # Step 3: Click on "Party" sub-menu (if there's a submenu)
+        print("Step 3: Opening Party form...")
+        if not click_menu_item("Party"):
+            # Try direct URL navigation as fallback
+            print("  Trying direct URL navigation to Party...")
             try:
-                party_link = driver.find_element(By.LINK_TEXT, "Party")
-                driver.execute_script("arguments[0].click();", party_link)
-                print("[OK] Party form opened (fallback)!")
-                time.sleep(3)
-            except:
-                print("[ERROR] Fallback also failed for Party link")
+                current_url = driver.current_url
+                base_url = current_url.split('/')[0] + '//' + current_url.split('/')[2]
+                party_urls = [
+                    f"{base_url}/Parties/Party",
+                    f"{base_url}/Party",
+                    f"{base_url}/Masters/Party"
+                ]
+                for url in party_urls:
+                    try:
+                        driver.get(url)
+                        time.sleep(3)
+                        # Check if we reached the Party page
+                        if "party" in driver.current_url.lower():
+                            print(f"  ✅ Navigated directly to: {url}")
+                            break
+                    except:
+                        continue
+            except Exception as e:
+                print(f"  ❌ Direct navigation failed: {e}")
         
         # Wait for Party page to load fully
         time.sleep(5)
@@ -911,15 +941,27 @@ def run_parties_automation(entry_name="KSS Roadways Login"):
                     fill_text_field('ACM_GSTIN', party_data['gstin'], 'GSTIN')
                     time.sleep(0.5)
                     
-                    # Click "I have verified the GSTIN from site" checkbox
-                    print("  Clicking 'I have verified the GSTIN from site' checkbox...")
+                    # Click "I have verified the GSTIN from site" checkbox (only if not already checked)
+                    print("  Checking 'I have verified the GSTIN from site' checkbox state...")
                     try:
+                        gstin_checkbox_input_xpath = '//*[@id="GST"]//input[contains(@id, "GSTVERIFIED") or @name="GSTVERIFIED"]'
                         gstin_verified_xpath = '//*[@id="GST"]/div/fieldset/div[1]/div[5]/div/label/div/ins'
-                        verified_checkbox = WebDriverWait(driver, 5).until(
-                            EC.presence_of_element_located((By.XPATH, gstin_verified_xpath))
-                        )
-                        driver.execute_script("arguments[0].click();", verified_checkbox)
-                        print("  [OK] Clicked: I have verified the GSTIN from site")
+                        
+                        # Check if already selected
+                        try:
+                            checkbox_input = driver.find_element(By.XPATH, gstin_checkbox_input_xpath)
+                            is_checked = checkbox_input.is_selected() or driver.execute_script("return arguments[0].checked", checkbox_input)
+                        except:
+                            is_checked = False
+                        
+                        if not is_checked:
+                            verified_checkbox = WebDriverWait(driver, 5).until(
+                                EC.presence_of_element_located((By.XPATH, gstin_verified_xpath))
+                            )
+                            driver.execute_script("arguments[0].click();", verified_checkbox)
+                            print("  [OK] Clicked: I have verified the GSTIN from site")
+                        else:
+                            print("  [OK] GSTIN verification checkbox already checked")
                         time.sleep(0.5)
                     except Exception as e:
                         print(f"  [WARNING] Could not click verification checkbox: {e}")
@@ -942,48 +984,56 @@ def run_parties_automation(entry_name="KSS Roadways Login"):
                 if pan_is_valid:
                     fill_text_field('ACM_PAN', party_data['pan'], 'PAN')
                     time.sleep(0.5)
-                    
-                    # Click "PAN Verified" checkbox
-                    print("  Clicking 'PAN Verified' checkbox...")
-                    try:
-                        pan_verified_xpath = '//*[@id="TDS"]/div/div[1]/div[1]/div[3]/div/label/div/ins'
-                        verified_checkbox = WebDriverWait(driver, 5).until(
-                            EC.presence_of_element_located((By.XPATH, pan_verified_xpath))
-                        )
-                        driver.execute_script("arguments[0].click();", verified_checkbox)
-                        print("  [OK] Clicked: PAN Verified checkbox")
-                        time.sleep(0.5)
-                    except Exception as e:
-                        print(f"  [WARNING] Could not click PAN Verified checkbox: {e}")
                 else:
                     print(f"  [SKIP] PAN not filled - verification failed for: {party_data['pan']}")
             
-            # Name as per PAN - ACM_NAME_AS_PER_PAN
+            # Name as per PAN - ACM_NAME_AS_PER_PAN (fill this BEFORE clicking PAN Verified)
             if party_data.get('name_as_per_pan'):
                 fill_text_field('ACM_NAME_AS_PER_PAN', party_data['name_as_per_pan'], 'Name as per PAN')
                 time.sleep(0.5)
             
-            # TDS Declaration checkbox
-            if party_data.get('tds_declaration'):
-                print("  Clicking 'TDS Declaration' checkbox...")
+            # Click "PAN Verified" checkbox AFTER filling Name as per PAN
+            # (doing this after because the form might reset checkbox when other fields are filled)
+            if party_data.get('pan'):
+                print("  Clicking 'PAN Verified' checkbox...")
                 try:
-                    tds_decl_xpath = '//*[@id="TDS"]/div/div[1]/div[3]/div[1]/div/label/div/ins'
-                    tds_checkbox = WebDriverWait(driver, 5).until(
-                        EC.presence_of_element_located((By.XPATH, tds_decl_xpath))
+                    # Use the provided XPath directly with JavaScript click
+                    pan_verified_xpath = '//*[@id="TDS"]/div/div[1]/div[1]/div[3]/div/label/div/ins'
+                    verified_checkbox = WebDriverWait(driver, 5).until(
+                        EC.presence_of_element_located((By.XPATH, pan_verified_xpath))
                     )
-                    driver.execute_script("arguments[0].click();", tds_checkbox)
-                    print("  [OK] Clicked: TDS Declaration checkbox")
+                    driver.execute_script("arguments[0].click();", verified_checkbox)
+                    print("  [OK] Clicked: PAN Verified checkbox")
+                    time.sleep(1)  # Wait longer to ensure it stays checked
+                except Exception as e:
+                    print(f"  [WARNING] Could not click PAN Verified checkbox: {e}")
+            
+            # TDS Declaration checkbox (only click if not already checked)
+            if party_data.get('tds_declaration'):
+                print("  Checking 'TDS Declaration' checkbox state...")
+                try:
+                    # Try to find the checkbox input element to check state
+                    tds_checkbox_input_xpath = '//*[@id="TDS"]//input[contains(@id, "TDSDECLARATION") or @name="TDSDECLARATION" or contains(@id, "declaration")]'
+                    tds_decl_ins_xpath = '//*[@id="TDS"]/div/div[1]/div[3]/div[1]/div/label/div/ins'
+                    
+                    # Check if already selected
+                    try:
+                        checkbox_input = driver.find_element(By.XPATH, tds_checkbox_input_xpath)
+                        is_checked = checkbox_input.is_selected() or driver.execute_script("return arguments[0].checked", checkbox_input)
+                    except:
+                        is_checked = False
+                    
+                    if not is_checked:
+                        tds_checkbox = WebDriverWait(driver, 5).until(
+                            EC.presence_of_element_located((By.XPATH, tds_decl_ins_xpath))
+                        )
+                        driver.execute_script("arguments[0].click();", tds_checkbox)
+                        print("  [OK] Clicked: TDS Declaration checkbox")
+                    else:
+                        print("  [OK] TDS Declaration checkbox already checked")
                     time.sleep(0.5)
                 except Exception as e:
                     print(f"  [WARNING] Could not click TDS Declaration checkbox: {e}")
-                    # Try alternative xpath for the checkbox
-                    try:
-                        alt_xpath = '//*[@id="TDS"]//label[contains(text(), "Declaration") or contains(text(), "TDS")]/div/ins'
-                        alt_checkbox = driver.find_element(By.XPATH, alt_xpath)
-                        driver.execute_script("arguments[0].click();", alt_checkbox)
-                        print("  [OK] Clicked: TDS Declaration checkbox (fallback)")
-                    except:
-                        print("  [WARNING] Fallback also failed for TDS Declaration")
                 
                 # Valid Upto date field - ACM_TDSVALIDUPTO
                 if party_data.get('tds_valid_upto'):
@@ -1119,15 +1169,27 @@ def run_parties_automation(entry_name="KSS Roadways Login"):
                     fill_text_field('ACB_IFSC', party_data['ifsc_code'], 'IFSC Code')
                     time.sleep(0.5)
                     
-                    # Click "I have verified the IFSC from site" checkbox
-                    print("  Clicking 'I have verified the IFSC from site' checkbox...")
+                    # Click "I have verified the IFSC from site" checkbox (only if not already checked)
+                    print("  Checking 'I have verified the IFSC from site' checkbox state...")
                     try:
+                        ifsc_checkbox_input_xpath = '//*[@id="Bank"]//input[contains(@id, "IFSCVERIFIED") or @name="IFSCVERIFIED"]'
                         ifsc_verified_xpath = '//*[@id="Bank"]/div[1]/div[2]/div[3]/div/label/div/ins'
-                        verified_checkbox = WebDriverWait(driver, 5).until(
-                            EC.presence_of_element_located((By.XPATH, ifsc_verified_xpath))
-                        )
-                        driver.execute_script("arguments[0].click();", verified_checkbox)
-                        print("  [OK] Clicked: I have verified the IFSC from site")
+                        
+                        # Check if already selected
+                        try:
+                            checkbox_input = driver.find_element(By.XPATH, ifsc_checkbox_input_xpath)
+                            is_checked = checkbox_input.is_selected() or driver.execute_script("return arguments[0].checked", checkbox_input)
+                        except:
+                            is_checked = False
+                        
+                        if not is_checked:
+                            verified_checkbox = WebDriverWait(driver, 5).until(
+                                EC.presence_of_element_located((By.XPATH, ifsc_verified_xpath))
+                            )
+                            driver.execute_script("arguments[0].click();", verified_checkbox)
+                            print("  [OK] Clicked: I have verified the IFSC from site")
+                        else:
+                            print("  [OK] IFSC verification checkbox already checked")
                         time.sleep(0.5)
                     except Exception as e:
                         print(f"  [WARNING] Could not click IFSC verification checkbox: {e}")

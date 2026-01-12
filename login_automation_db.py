@@ -162,11 +162,13 @@ def run_automation(entry_name="KSS Roadways Login"):
     print(f"   URL: {data['url']}")
     print(f"   Username: {data['username']}")
     
-    # Chrome options
+    # Chrome options - MINIMIZED for background operation (can restore to watch)
     chrome_options = Options()
-    chrome_options.add_argument("--start-maximized")
-    chrome_options.add_argument("--disable-extensions")
-    chrome_options.add_argument("--disable-popup-blocking")
+    chrome_options.add_argument("--window-size=1920,1080")
+    chrome_options.add_argument("--disable-gpu")
+    chrome_options.add_argument("--disable-blink-features=AutomationControlled")
+    chrome_options.add_experimental_option("excludeSwitches", ["enable-automation"])
+    chrome_options.add_experimental_option('useAutomationExtension', False)
     
     # Initialize WebDriver
     print("\nInitializing Chrome WebDriver...")
@@ -174,6 +176,10 @@ def run_automation(entry_name="KSS Roadways Login"):
         service=Service(ChromeDriverManager().install()),
         options=chrome_options
     )
+    
+    # Minimize window to taskbar
+    driver.minimize_window()
+    print("[OK] Browser minimized to taskbar")
     
     try:
         # Navigate to the website
@@ -250,64 +256,104 @@ def run_automation(entry_name="KSS Roadways Login"):
         # Wait for page transition
         time.sleep(3)
         
-        # Navigate using additional data from database
-        additional = data.get('additional_data', {})
+        # ========== ROBUST NAVIGATION TO VEHICLE FORM ==========
+        # Use text-based navigation instead of fragile XPaths
+        print("\n" + "="*60)
+        print("NAVIGATING TO VEHICLE FORM")
+        print("="*60)
         
-        # Navigate to Masters
-        if 'masters_xpath' in additional:
-            print("Navigating to Masters...")
+        def click_menu_item(menu_text, submenu_text=None):
+            """Click a menu or submenu item by its text content."""
             try:
-                masters_link = WebDriverWait(driver, 10).until(
-                    EC.element_to_be_clickable((By.XPATH, additional['masters_xpath']))
-                )
-                driver.execute_script("arguments[0].click();", masters_link)
-                print("Masters section opened!")
-                time.sleep(3)
-            except:
-                # Fallback to text-based search
+                # Try multiple methods to find the menu item
+                selectors = [
+                    f"//a[contains(text(), '{menu_text}')]",
+                    f"//span[contains(text(), '{menu_text}')]/parent::a",
+                    f"//li[contains(., '{menu_text}')]/a",
+                    f"//*[contains(@class, 'metismenu') or contains(@id, 'side-menu')]//a[contains(., '{menu_text}')]"
+                ]
+                
+                for selector in selectors:
+                    try:
+                        element = WebDriverWait(driver, 5).until(
+                            EC.element_to_be_clickable((By.XPATH, selector))
+                        )
+                        driver.execute_script("arguments[0].scrollIntoView(true);", element)
+                        time.sleep(0.5)
+                        driver.execute_script("arguments[0].click();", element)
+                        print(f"  ✅ Clicked: {menu_text}")
+                        time.sleep(2)
+                        return True
+                    except:
+                        continue
+                
+                # Try by partial link text as last resort
                 try:
-                    masters_link = driver.find_element(By.PARTIAL_LINK_TEXT, "Masters")
-                    driver.execute_script("arguments[0].click();", masters_link)
-                    print("Masters section opened (fallback)!")
-                    time.sleep(3)
-                except Exception as e:
-                    print(f"Could not find Masters: {e}")
-        
-        # Navigate to General Master
-        if 'general_master_xpath' in additional:
-            print("Opening General Master...")
-            try:
-                general_master = WebDriverWait(driver, 10).until(
-                    EC.element_to_be_clickable((By.XPATH, additional['general_master_xpath']))
-                )
-                driver.execute_script("arguments[0].click();", general_master)
-                print("General Master opened!")
-                time.sleep(2)
-            except:
-                try:
-                    general_master = driver.find_element(By.LINK_TEXT, "General Master")
-                    driver.execute_script("arguments[0].click();", general_master)
-                    print("General Master opened (fallback)!")
+                    element = driver.find_element(By.PARTIAL_LINK_TEXT, menu_text)
+                    driver.execute_script("arguments[0].click();", element)
+                    print(f"  ✅ Clicked (link text): {menu_text}")
                     time.sleep(2)
-                except Exception as e:
-                    print(f"Could not find General Master: {e}")
+                    return True
+                except:
+                    pass
+                
+                print(f"  ❌ Could not find: {menu_text}")
+                return False
+                
+            except Exception as e:
+                print(f"  ❌ Error clicking {menu_text}: {e}")
+                return False
         
-        # Navigate to Vehicle
-        if 'vehicle_xpath' in additional:
-            print("Opening Vehicle...")
+        # Step 1: Click on "Masters" menu
+        print("Step 1: Opening Masters menu...")
+        if not click_menu_item("Masters"):
+            # Try looking for General Master directly
+            print("  Trying to find General Master directly...")
+        
+        time.sleep(2)
+        
+        # Step 2: Click on "General Master" submenu  
+        print("Step 2: Opening General Master...")
+        if not click_menu_item("General Master"):
+            print("  Could not find General Master, trying alternatives...")
+            # Try clicking directly on a visible menu item
             try:
-                vehicle = WebDriverWait(driver, 10).until(
-                    EC.element_to_be_clickable((By.XPATH, additional['vehicle_xpath']))
-                )
-                driver.execute_script("arguments[0].click();", vehicle)
-                print("Vehicle page opened!")
+                general_masters = driver.find_elements(By.XPATH, "//a[contains(translate(text(), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'general')]")
+                for gm in general_masters:
+                    if gm.is_displayed():
+                        driver.execute_script("arguments[0].click();", gm)
+                        print("  ✅ Clicked General Master (alternative)")
+                        break
             except:
-                try:
-                    vehicle = driver.find_element(By.LINK_TEXT, "Vehicle")
-                    driver.execute_script("arguments[0].click();", vehicle)
-                    print("Vehicle page opened (fallback)!")
-                except Exception as e:
-                    print(f"Could not find Vehicle: {e}")
+                pass
+        
+        time.sleep(2)
+        
+        # Step 3: Click on "Vehicle" submenu
+        print("Step 3: Opening Vehicle...")
+        if not click_menu_item("Vehicle"):
+            # Try direct URL navigation as fallback
+            print("  Trying direct URL navigation to Vehicle...")
+            try:
+                current_url = driver.current_url
+                base_url = current_url.split('/')[0] + '//' + current_url.split('/')[2]
+                vehicle_urls = [
+                    f"{base_url}/GeneralMaster/Vehicle",
+                    f"{base_url}/Vehicle",
+                    f"{base_url}/Masters/Vehicle"
+                ]
+                for url in vehicle_urls:
+                    try:
+                        driver.get(url)
+                        time.sleep(3)
+                        # Check if we reached the Vehicle page
+                        if "vehicle" in driver.current_url.lower():
+                            print(f"  ✅ Navigated directly to: {url}")
+                            break
+                    except:
+                        continue
+            except Exception as e:
+                print(f"  ❌ Direct navigation failed: {e}")
         
         # Wait for Vehicle page to load fully
         time.sleep(5)
@@ -504,10 +550,6 @@ def run_automation(entry_name="KSS Roadways Login"):
             print("   Run vehicle_data_setup.py to add vehicle records.")
         
         print("\n✅ All operations completed successfully!")
-        print("Browser will stay open. Close it manually when done.")
-        
-        # Wait for user input before closing
-        input("\nPress Enter to close the browser and exit...")
         
     except Exception as e:
         print(f"❌ An error occurred: {e}")
