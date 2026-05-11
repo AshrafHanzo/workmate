@@ -25,13 +25,13 @@
             <p>Enter your credentials</p>
 
             <div class="form-group">
-                <label for="userId">User ID:</label>
-                <input type="number" id="userId" placeholder="e.g., 1">
+                <label for="email">Email:</label>
+                <input type="email" id="email" placeholder="e.g., user@company.com">
             </div>
 
             <div class="form-group">
-                <label for="username">Username:</label>
-                <input type="text" id="username" placeholder="e.g., Rahul Sharma">
+                <label for="password">Password:</label>
+                <input type="password" id="password" placeholder="Enter password">
             </div>
 
             <button id="loginBtn" class="btn btn-primary">
@@ -49,8 +49,14 @@
                 <button id="logoutBtn" class="btn btn-small btn-danger">Logout</button>
             </div>
 
-            <!-- Task List -->
-            <div class="tasks-container">
+            <!-- Task Type Toggle -->
+            <div class="task-type-toggle">
+                <button id="eventToggle" class="toggle-btn active">🎯 Event Tasks</button>
+                <button id="scheduleToggle" class="toggle-btn">⏰ Scheduled</button>
+            </div>
+
+            <!-- Event Tasks Container -->
+            <div id="eventTasksContainer" class="tasks-container">
                 <div class="tasks-header">
                     <h2>Assigned Tasks</h2>
                     <button id="refreshBtn" class="btn btn-small btn-secondary">🔄</button>
@@ -63,6 +69,23 @@
                 <div id="emptyState" class="empty-state hidden">
                     <span class="empty-icon">✅</span>
                     <p>No pending tasks!</p>
+                </div>
+            </div>
+
+            <!-- Scheduled Tasks Container -->
+            <div id="scheduledTasksContainer" class="tasks-container hidden">
+                <div class="tasks-header">
+                    <h2>Scheduled Automations</h2>
+                    <button id="refreshScheduledBtn" class="btn btn-small btn-secondary">🔄</button>
+                </div>
+
+                <div id="scheduledTasksList" class="tasks-list">
+                    <div class="loading">Loading...</div>
+                </div>
+
+                <div id="scheduledEmptyState" class="empty-state hidden">
+                    <span class="empty-icon">⏰</span>
+                    <p>No scheduled automations available</p>
                 </div>
             </div>
         </section>

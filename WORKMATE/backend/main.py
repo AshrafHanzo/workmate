@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from database import create_pool, close_pool, notification_listener
 from websocket_manager import ws_manager
-from routes import notifications, websocket, auth
+from routes import notifications, websocket, auth, automations, admin, tasks
 
 # =============================================================================
 # APPLICATION LIFESPAN
@@ -77,6 +77,9 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(notifications.router)
 app.include_router(websocket.router)
+app.include_router(automations.router)
+app.include_router(admin.router)
+app.include_router(tasks.router)
 
 # =============================================================================
 # ROOT ENDPOINT
@@ -91,7 +94,8 @@ async def root():
         "endpoints": {
             "auth": "/auth/login, /auth/test-token",
             "notifications": "/notifications/unread, /notifications/mark_read, /notifications/count",
-            "websocket": "/ws?token=<JWT>"
+            "websocket": "/ws?token=<JWT>",
+            "automations": "/api/automations/list, /api/automations/check-updates, /api/automations/upload"
         }
     }
 

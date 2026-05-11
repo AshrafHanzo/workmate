@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import Login from './Login'
 import AdminManage from './AdminManage'
 import Dashboard from './Dashboard'
+import AutomationsManager from './AutomationsManager'
 
 function App() {
   const [user, setUser] = useState(null)
@@ -60,6 +61,9 @@ function App() {
     <Routes>
       {/* Admin Panel - accessible without company login */}
       <Route path="/adminmanage" element={<AdminManage />} />
+
+      {/* Automations Manager - accessible with admin login */}
+      <Route path="/automations" element={<AutomationsManager />} />
 
       {/* Company Login */}
       <Route

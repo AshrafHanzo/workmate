@@ -4,7 +4,7 @@ import {
     Shield, Building2, Users, Mail, Lock, Plus, Trash2,
     Eye, LogOut, AlertCircle, CheckCircle, RefreshCw,
     ChevronRight, Settings, ClipboardList, Edit2, Key,
-    UserPlus, X, Power, Briefcase
+    UserPlus, X, Power, Briefcase, Bot
 } from 'lucide-react'
 
 function AdminManage() {
@@ -479,6 +479,10 @@ function AdminManage() {
                         <Settings size={16} />
                         {adminInfo?.username || 'Admin'}
                     </span>
+                    <button className="admin-btn-secondary" onClick={() => navigate('/automations')} style={{ marginRight: '0.5rem' }}>
+                        <Bot size={16} />
+                        Automations
+                    </button>
                     <button className="admin-logout-btn" onClick={handleLogout}>
                         <LogOut size={16} />
                         Logout
@@ -509,6 +513,13 @@ function AdminManage() {
                         <div>
                             <h3>{companies.reduce((sum, c) => sum + (c.task_count || 0), 0)}</h3>
                             <p>Total Tasks</p>
+                        </div>
+                    </div>
+                    <div className="admin-stat-card" onClick={() => navigate('/automations')} style={{ cursor: 'pointer' }}>
+                        <Bot size={32} />
+                        <div>
+                            <h3>Manage</h3>
+                            <p>Automations</p>
                         </div>
                     </div>
                 </div>

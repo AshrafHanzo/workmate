@@ -52,8 +52,9 @@ function Dashboard({ user, onLogout }) {
     const loadDepartments = async () => {
         try {
             const res = await fetch(`${API_BASE}/departments`, { headers: getAuthHeaders() })
+            if (res.status === 401) { onLogout(); return; }
             const data = await res.json()
-            setDepartments(data.departments)
+            setDepartments(data.departments || [])
         } catch (error) {
             console.error('Error loading departments:', error)
         }
@@ -61,9 +62,10 @@ function Dashboard({ user, onLogout }) {
 
     const loadTaskTypes = async () => {
         try {
-            const res = await fetch(`${API_BASE}/task-types`, { headers: getAuthHeaders() })
+            // Load task types based on automations available for this company
+            const res = await fetch(`${API_BASE}/task-types-for-company`, { headers: getAuthHeaders() })
             const data = await res.json()
-            setTaskTypes(data.task_types)
+            setTaskTypes(data.task_types || [])
         } catch (error) {
             console.error('Error loading task types:', error)
         }
@@ -75,8 +77,9 @@ function Dashboard({ user, onLogout }) {
             const dateParam = filterDate || taskDateFilter
             const url = dateParam ? `${API_BASE}/tasks?date=${dateParam}` : `${API_BASE}/tasks`
             const res = await fetch(url, { headers: getAuthHeaders() })
+            if (res.status === 401) { onLogout(); return; }
             const data = await res.json()
-            setTasks(data.tasks)
+            setTasks(data.tasks || [])
         } catch (error) {
             console.error('Error loading tasks:', error)
         } finally {
@@ -99,12 +102,17 @@ function Dashboard({ user, onLogout }) {
         const filterDate = date || selectedDate
         try {
             const statsRes = await fetch(`${API_BASE}/automation-logs/summary?date=${filterDate}`, { headers: getAuthHeaders() })
-            const statsData = await statsRes.json()
-            setAutomationStats(statsData)
+            if (statsRes.status === 401) { onLogout(); return; }
+            if (statsRes.ok) {
+                const statsData = await statsRes.json()
+                setAutomationStats(statsData)
+            }
 
             const logsRes = await fetch(`${API_BASE}/automation-logs?limit=20&date=${filterDate}`, { headers: getAuthHeaders() })
-            const logsData = await logsRes.json()
-            setAutomationLogs(logsData.logs)
+            if (logsRes.ok) {
+                const logsData = await logsRes.json()
+                setAutomationLogs(logsData.logs || [])
+            }
         } catch (error) {
             console.error('Error loading automation stats:', error)
         }

@@ -19,6 +19,13 @@ import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+# Import dynamic automation loader
+try:
+    from automation_loader import AutomationLoader, get_company_id_for_user
+except ImportError:
+    AutomationLoader = None
+    get_company_id_for_user = None
+
 # ========== CONFIGURATION ==========
 # For local testing, use localhost. For production, use the deployed URL.
 # SERVER_URL = "http://localhost:8003"  # Local server for testing
@@ -200,7 +207,13 @@ class TaskAgentApp:
         self.token = None
         self.user_id = None
         self.username = None
+        self.email = None  # Store email for login
+        self.company_id = "kss"  # Default, will be updated on login
         self.running = False
+        self.automation_loader = None  # Dynamic loader
+        self.pending_updates = []  # Updates waiting for approval
+        self.running_automations = set()  # Track currently running scheduled automations
+        self.running_tasks = set()  # Track currently running event-based tasks
         
         self.setup_ui()
         self.load_config()
@@ -228,13 +241,13 @@ class TaskAgentApp:
         self.login_frame = ttk.LabelFrame(main_frame, text="Login", padding=15)
         self.login_frame.pack(fill=tk.X, pady=10)
         
-        ttk.Label(self.login_frame, text="User ID:").pack(anchor=tk.W)
-        self.user_id_entry = ttk.Entry(self.login_frame, width=45)
-        self.user_id_entry.pack(fill=tk.X, pady=5)
+        ttk.Label(self.login_frame, text="Email:").pack(anchor=tk.W)
+        self.email_entry = ttk.Entry(self.login_frame, width=45)
+        self.email_entry.pack(fill=tk.X, pady=5)
         
-        ttk.Label(self.login_frame, text="Username:").pack(anchor=tk.W)
-        self.username_entry = ttk.Entry(self.login_frame, width=45)
-        self.username_entry.pack(fill=tk.X, pady=5)
+        ttk.Label(self.login_frame, text="Password:").pack(anchor=tk.W)
+        self.password_entry = ttk.Entry(self.login_frame, width=45, show="*")
+        self.password_entry.pack(fill=tk.X, pady=5)
         
         self.login_btn = ttk.Button(self.login_frame, text="🔐 Login", command=self.login)
         self.login_btn.pack(pady=10)
@@ -284,7 +297,7 @@ class TaskAgentApp:
         footer = ttk.Label(footer_frame, text=f"Server: {SERVER_URL}", font=("Arial", 8))
         footer.pack(side=tk.LEFT)
         
-        version = ttk.Label(footer_frame, text="v1.0", font=("Arial", 8))
+        version = ttk.Label(footer_frame, text="v2.0 (OTA)", font=("Arial", 8))
         version.pack(side=tk.RIGHT)
         
     def log(self, message):
@@ -296,7 +309,7 @@ class TaskAgentApp:
         self.root.after(0, update)
         
     def save_config(self):
-        config = {"user_id": self.user_id, "username": self.username}
+        config = {"email": self.email, "user_id": self.user_id, "username": self.username}
         try:
             with open(CONFIG_FILE, "w") as f:
                 json.dump(config, f)
@@ -308,43 +321,63 @@ class TaskAgentApp:
             if os.path.exists(CONFIG_FILE):
                 with open(CONFIG_FILE, "r") as f:
                     config = json.load(f)
-                    self.user_id_entry.insert(0, str(config.get("user_id", "")))
-                    self.username_entry.insert(0, config.get("username", ""))
+                    self.email_entry.insert(0, config.get("email", ""))
         except:
             pass
                 
     def login(self):
         try:
-            user_id = int(self.user_id_entry.get())
-            username = self.username_entry.get().strip()
+            email = self.email_entry.get().strip()
+            password = self.password_entry.get()
             
-            if not username:
-                messagebox.showerror("Error", "Please enter username")
+            if not email or not password:
+                messagebox.showerror("Error", "Please enter email and password")
                 return
             
             self.log("Connecting to server...")
             
-            response = requests.post(f"{SERVER_URL}/auth/test-token", json={
-                "user_id": user_id,
-                "username": username
+            response = requests.post(f"{SERVER_URL}/auth/login", json={
+                "email": email,
+                "password": password
             }, timeout=10)
             
             if response.status_code == 200:
                 data = response.json()
                 self.token = data["access_token"]
-                self.user_id = user_id
-                self.username = username
+                self.user_id = data.get("user_id")
+                self.username = data.get("username", email)
+                self.email = email
+                # Get company_code from login response (lowercase for folder matching)
+                company_code = data.get("company_code", "").lower() if data.get("company_code") else None
                 
                 self.save_config()
                 
                 self.status_label.config(text="🟢 Connected", style="Green.TLabel")
-                self.user_label.config(text=f"👤 Logged in as: {username}")
+                self.user_label.config(text=f"👤 Logged in as: {self.username}")
                 
                 self.login_frame.pack_forget()
                 self.start_btn.config(state=tk.NORMAL)
                 self.logout_btn.config(state=tk.NORMAL)
                 
-                self.log(f"✅ Logged in as {username}")
+                self.log(f"✅ Logged in as {self.username}")
+                if company_code:
+                    self.log(f"🏢 Company: {company_code.upper()}")
+                
+                # Initialize automation loader if available
+                if AutomationLoader:
+                    self.log("📦 Initializing automation loader...")
+                    # Use company_code from login response
+                    self.company_id = company_code or "unknown"
+                    self.automation_loader = AutomationLoader(
+                        server_url=SERVER_URL,
+                        token=self.token,
+                        company_id=self.company_id,
+                        log_callback=self.log
+                    )
+                    
+                    # Check for automation updates
+                    self.log("🔍 Checking for automation updates...")
+                    self.check_for_updates()
             else:
                 error = response.json().get("detail", "Invalid credentials")
                 messagebox.showerror("Login Failed", error)
@@ -353,8 +386,8 @@ class TaskAgentApp:
         except requests.exceptions.RequestException as e:
             messagebox.showerror("Connection Error", f"Cannot connect to server")
             self.log(f"❌ Connection error: {e}")
-        except ValueError:
-            messagebox.showerror("Error", "User ID must be a number")
+        except Exception as e:
+            messagebox.showerror("Error", str(e))
             
     def logout(self):
         self.stop_agent()
@@ -366,6 +399,78 @@ class TaskAgentApp:
         self.start_btn.config(state=tk.DISABLED)
         self.logout_btn.config(state=tk.DISABLED)
         self.log("🚪 Logged out")
+    
+    def check_for_updates(self):
+        """Check for automation updates and show approval popup if available"""
+        if not self.automation_loader:
+            return
+        
+        try:
+            updates = self.automation_loader.check_for_updates()
+            if updates:
+                self.pending_updates = updates
+                # Show popup in main thread
+                self.root.after(100, lambda: self.show_update_popup(updates))
+            else:
+                self.log("✅ All automations are up to date")
+        except Exception as e:
+            self.log(f"⚠️ Error checking updates: {e}")
+    
+    def show_update_popup(self, updates):
+        """Show approval popup for pending updates"""
+        # Create popup window
+        popup = tk.Toplevel(self.root)
+        popup.title("📦 Automation Updates Available")
+        popup.geometry("400x300")
+        popup.resizable(False, False)
+        popup.transient(self.root)
+        popup.grab_set()
+        
+        # Center on parent
+        popup.geometry(f"+{self.root.winfo_x() + 25}+{self.root.winfo_y() + 100}")
+        
+        # Content frame
+        content = ttk.Frame(popup, padding=20)
+        content.pack(fill=tk.BOTH, expand=True)
+        
+        # Title
+        ttk.Label(content, text="📦 Updates Available", font=("Arial", 14, "bold")).pack(pady=(0, 10))
+        ttk.Label(content, text="The following automations have updates:", font=("Arial", 10)).pack()
+        
+        # Updates list
+        list_frame = ttk.Frame(content)
+        list_frame.pack(fill=tk.BOTH, expand=True, pady=10)
+        
+        for update in updates:
+            item_frame = ttk.Frame(list_frame)
+            item_frame.pack(fill=tk.X, pady=2)
+            
+            ttk.Label(item_frame, text=f"• {update['name']}", font=("Arial", 10, "bold")).pack(side=tk.LEFT)
+            ttk.Label(item_frame, text=f"  {update['current_version']} → {update['new_version']}", 
+                     font=("Arial", 9), foreground="gray").pack(side=tk.LEFT)
+            
+            size_kb = update.get('size_bytes', 0) / 1024
+            ttk.Label(item_frame, text=f"({size_kb:.1f} KB)", font=("Arial", 8), foreground="gray").pack(side=tk.RIGHT)
+        
+        # Buttons
+        btn_frame = ttk.Frame(content)
+        btn_frame.pack(fill=tk.X, pady=(10, 0))
+        
+        def approve_all():
+            popup.destroy()
+            self.log("✅ Approved updates - downloading...")
+            for update in updates:
+                self.automation_loader.download_automation(update['id'])
+            self.log("✅ All updates installed!")
+            messagebox.showinfo("Updates Installed", f"Successfully installed {len(updates)} automation update(s)")
+        
+        def skip_updates():
+            popup.destroy()
+            self.log("⏭️ Skipped updates for now")
+        
+        ttk.Button(btn_frame, text="⏭️ Skip for Now", command=skip_updates).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_frame, text="✅ Download & Install", command=approve_all).pack(side=tk.RIGHT, padx=5)
+        
         
     def start_agent(self):
         self.running = True
@@ -379,6 +484,9 @@ class TaskAgentApp:
         
     def stop_agent(self):
         self.running = False
+        # Clear running sets so they don't block on restart
+        self.running_automations.clear()
+        self.running_tasks.clear()
         self.start_btn.config(state=tk.NORMAL)
         self.stop_btn.config(state=tk.DISABLED)
         self.agent_status.config(text="⏹ Agent stopped")
@@ -395,18 +503,116 @@ class TaskAgentApp:
                     tasks = response.json().get("tasks", [])
                     # Tasks from automation-queue are already filtered by server
                     for task in tasks:
+                        task_id = task.get("task_id")
+                        # Skip if this task is already running
+                        if task_id in self.running_tasks:
+                            continue
                         self.run_automation(task)
+                
+                # Also check for scheduled automations that are due
+                self.check_scheduled_automations(headers)
                         
             except Exception as e:
                 self.log(f"⚠️ Poll error: {e}")
                 
             time.sleep(POLL_INTERVAL)
+    
+    def check_scheduled_automations(self, headers):
+        """Check for scheduled automations that need to run."""
+        try:
+            response = requests.get(f"{SERVER_URL}/api/scheduled-automations/due", headers=headers, timeout=10)
+            
+            if response.status_code == 200:
+                automations = response.json().get("automations", [])
+                for auto in automations:
+                    automation_id = auto['id']
+                    
+                    # Skip if this automation is already running
+                    if automation_id in self.running_automations:
+                        self.log(f"⏰ [Scheduled] {auto['name']} still running, skipping this trigger")
+                        # Update next_run_at to extend the deadline
+                        try:
+                            requests.post(
+                                f"{SERVER_URL}/api/scheduled-automations/{automation_id}/completed",
+                                headers=headers,
+                                timeout=10
+                            )
+                        except:
+                            pass
+                        continue
+                    
+                    self.log(f"⏰ Running scheduled automation: {auto['name']}")
+                    # Create a task-like object for the automation
+                    scheduled_task = {
+                        "task_id": f"scheduled_{automation_id}",
+                        "task_name": auto['name'],
+                        "task_type": auto['task_type'],
+                        "is_scheduled": True,
+                        "automation_id": automation_id
+                    }
+                    self.run_scheduled_automation(scheduled_task)
+        except Exception as e:
+            # Silently fail - endpoint might not exist yet
+            pass
+    
+    def run_scheduled_automation(self, task):
+        """Run a scheduled automation."""
+        from datetime import datetime
+        
+        task_name = task["task_name"]
+        task_type = task.get("task_type", task_name.lower().replace(" ", "_"))
+        automation_id = task.get("automation_id")
+        
+        # Add to running set
+        if automation_id:
+            self.running_automations.add(automation_id)
+        
+        self.log(f"⏰ [Scheduled] Starting: {task_name}")
+        
+        # IMPORTANT: Update next_run_at FIRST to prevent duplicate runs
+        # This moves the next run time BEFORE we start the automation
+        if automation_id:
+            try:
+                requests.post(
+                    f"{SERVER_URL}/api/scheduled-automations/{automation_id}/completed",
+                    headers={"Authorization": f"Bearer {self.token}"},
+                    timeout=10
+                )
+                self.log(f"⏰ [Scheduled] Next run time updated")
+            except Exception as e:
+                self.log(f"⏰ [Scheduled] Could not update next run: {e}")
+        
+        start_time = datetime.now()
+        
+        try:
+            success = False
+            if self.automation_loader:
+                self.log(f"⏰ [Scheduled] Using dynamic loader for {task_type}...")
+                success = self.automation_loader.run_automation(task_type)
+            
+            duration = (datetime.now() - start_time).total_seconds()
+            
+            if success:
+                self.log(f"⏰ [Scheduled] ✅ Completed in {duration:.1f}s")
+            else:
+                self.log(f"⏰ [Scheduled] ⚠️ Failed after {duration:.1f}s")
+        except Exception as e:
+            self.log(f"⏰ [Scheduled] ❌ Error: {e}")
+        finally:
+            # Remove from running set when done
+            if automation_id and automation_id in self.running_automations:
+                self.running_automations.discard(automation_id)
+                self.log(f"⏰ [Scheduled] Lock released for {task_name}")
+
             
     def run_automation(self, task):
         from datetime import datetime
         
         task_name = task["task_name"]
         task_id = task["task_id"]
+        
+        # Add to running set immediately to prevent duplicate pick-up
+        self.running_tasks.add(task_id)
         
         self.log(f"[Task #{task_id}] 🚀 Starting automation: {task_name}")
         
@@ -426,26 +632,49 @@ class TaskAgentApp:
         except Exception as e:
             self.log(f"⚠️ Could not update status: {e}")
         
-        # Determine task type for logging
-        task_lower = task_name.lower()
-        if "party" in task_lower or "transporter" in task_lower:
-            task_type = "party_transporter"
-        elif "vehicle" in task_lower:
-            task_type = "vehicle_creation"
-        else:
-            task_type = "unknown"
+        # Determine task type - use task_type from server if available
+        task_type = task.get("task_type")  # From automation-queue endpoint
+        
+        if not task_type:
+            # Fallback: try to extract from task_data
+            task_data = task.get("task_data")
+            if task_data:
+                if isinstance(task_data, str):
+                    import json as json_mod
+                    try:
+                        task_data = json_mod.loads(task_data)
+                    except:
+                        task_data = {}
+                task_type = task_data.get("task_type")
+        
+        if not task_type:
+            # Last fallback: derive from task name
+            task_type = task_name.lower().replace(" ", "_")
+        
+        self.log(f"[Task #{task_id}] Task type: {task_type}")
         
         # Run automation based on task type
         try:
-            if "party" in task_lower or "transporter" in task_lower:
-                self.log(f"[Task #{task_id}] Running Party/Transporter automation...")
-                success = run_party_automation(log_callback=self.log)
-            elif "vehicle" in task_lower:
-                self.log(f"[Task #{task_id}] Running Vehicle automation...")
-                success = run_vehicle_automation(log_callback=self.log)
-            else:
-                self.log(f"[Task #{task_id}] ⚠️ No automation for task type: {task_name}")
-                success = False
+            success = False
+            
+            # Try dynamic loader first (OTA-updated scripts)
+            if self.automation_loader:
+                self.log(f"[Task #{task_id}] Using dynamic loader for {task_type}...")
+                success = self.automation_loader.run_automation(task_type)
+            
+            # Fallback to hardcoded imports if dynamic loader fails or not available
+            if not success:
+                self.log(f"[Task #{task_id}] Falling back to built-in automation...")
+                task_lower = task_type.lower() if task_type else task_name.lower()
+                if "party" in task_lower or "transporter" in task_lower:
+                    self.log(f"[Task #{task_id}] Running Party/Transporter automation...")
+                    success = run_party_automation(log_callback=self.log)
+                elif "vehicle" in task_lower:
+                    self.log(f"[Task #{task_id}] Running Vehicle automation...")
+                    success = run_vehicle_automation(log_callback=self.log)
+                else:
+                    self.log(f"[Task #{task_id}] ⚠️ No automation for task type: {task_name}")
+                    success = False
             
             # Record end time
             end_time = datetime.now()
@@ -518,7 +747,9 @@ class TaskAgentApp:
                 conn.close()
             except:
                 pass
-            
+        finally:
+            # Always remove from running set when done
+            self.running_tasks.discard(task_id)
     def run(self):
         self.root.mainloop()
 

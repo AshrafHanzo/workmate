@@ -1,0 +1,10 @@
+{
+    "id": "vehicle_creation",
+    "name": "Vehicle Creation",
+    "description": "Automates vehicle registration and creation in KSS Roadways ERP system",
+    "version": "1.0.0",
+    "task_type": "vehicle_creation",
+    "company_id": "kss",
+    "updated_at": "2026-01-14T14:00:00",
+    "created_by": "admin"
+}

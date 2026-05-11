@@ -1,0 +1,10 @@
+{
+    "id": "party_transporter",
+    "name": "Party/Transporter Creation",
+    "description": "Automates party and transporter creation in KSS Roadways ERP system",
+    "version": "1.0.0",
+    "task_type": "party_transporter",
+    "company_id": "kss",
+    "updated_at": "2026-01-14T14:00:00",
+    "created_by": "admin"
+}
